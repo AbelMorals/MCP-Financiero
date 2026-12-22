@@ -1,7 +1,3 @@
-<p align="right">
-  <strong>🇬🇧 English</strong> | <a href="./README.es.md">🇪🇸 Español</a>
-</p>
-
 # 🧠 Financial Co-Pilot (MCP Financiero)
 
 **Financial Co-Pilot** is a full-stack financial analytics web application developed for the **Banorte Challenge (Reto Banorte)**. It enables individuals and SMEs to upload financial records in Excel format (`.xlsx` / `.xls`), automatically analyze income and expenses, run interactive *"What-If"* projections, and receive AI-powered risk assessments and personalized goal plans using **Google Gemini**.
@@ -21,8 +17,6 @@
 ---
 
 ## 📸 Screenshots
-
-> *Add your screenshots inside `docs/screenshots/` (`dashboard.png` and `simulator.png`) so they render automatically here:*
 
 
 ![Financial Dashboard & AI Analysis](./docs/screenshots/dashboard.png)
