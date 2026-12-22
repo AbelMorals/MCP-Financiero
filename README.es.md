@@ -20,6 +20,15 @@
 
 ---
 
+## 📸 Capturas de Pantalla
+
+> *Guarda tus capturas dentro de `docs/screenshots/` (`dashboard.png` y `simulator.png`) y descomenta las líneas de abajo para mostrarlas aquí:*
+
+![Dashboard Financiero y Análisis IA](./docs/screenshots/dashboard.png)
+![Simulador What-If y Copiloto de Metas](./docs/screenshots/simulator.png)
+
+---
+
 ## 🧰 Stack Tecnológico
 
 | Capa | Tecnologías |

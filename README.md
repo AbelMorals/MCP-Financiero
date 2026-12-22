@@ -20,6 +20,17 @@
 
 ---
 
+## 📸 Screenshots
+
+> *Add your screenshots inside `docs/screenshots/` (`dashboard.png` and `simulator.png`) so they render automatically here:*
+
+
+![Financial Dashboard & AI Analysis](./docs/screenshots/dashboard.png)
+![What-If Simulator & Goal Co-Pilot](./docs/screenshots/simulator.png)
+
+
+---
+
 ## 🧰 Tech Stack
 
 | Layer | Technologies |
