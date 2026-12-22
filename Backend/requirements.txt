@@ -2,7 +2,7 @@ fastapi
 uvicorn[standard]
 pandas
 scikit-learn
-openai  
+google-genai
 python-dotenv
 python-multipart
 pydantic

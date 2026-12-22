@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 import pandas as pd
 import io
 from pydantic import BaseModel, Field
@@ -22,6 +23,7 @@ origins = [
     "http://141.148.66.152", # Reemplaza con la IP real de tu Frontend
     "http://localhost",
     "http://localhost:5173", # Puerto de desarrollo de Vite
+    "http://127.0.0.1:5173",
 ]
 app.add_middleware(
     CORSMiddleware,
@@ -46,7 +48,8 @@ async def analizar_archivo_financiero(file: UploadFile = File(...)):
     personales o de empresa, lo procesa y devuelve un análisis completo.
     """
     # Validar formato
-    if not (file.filename.endswith('.xlsx') or file.filename.endswith('.xls')):
+    filename = (file.filename or "").lower()
+    if not (filename.endswith('.xlsx') or filename.endswith('.xls')):
         raise HTTPException(status_code=400, detail="Formato de archivo inválido. Solo .xlsx o .xls.")
 
     try:
@@ -64,10 +67,10 @@ async def analizar_archivo_financiero(file: UploadFile = File(...)):
     # Lógica de detección y delegación
     if "id_usuario" in columnas:
         print("Detectado: Archivo Personal.")
-        resultado = procesar_finanzas_personales(file_stream)
+        resultado = await run_in_threadpool(procesar_finanzas_personales, file_stream)
     elif "empresa_id" in columnas and "concepto" in columnas:
         print("Detectado: Archivo de Empresa.")
-        resultado = procesar_finanzas_empresa(file_stream)
+        resultado = await run_in_threadpool(procesar_finanzas_empresa, file_stream)
     else:
         columnas_encontradas = ", ".join(columnas)
         raise HTTPException(
@@ -96,7 +99,7 @@ class MetaRequest(BaseModel):
     analisis_predictivo: dict
 
 @app.post("/api/v1/metas/generar-plan")
-async def crear_plan_para_meta(request: MetaRequest):
+def crear_plan_para_meta(request: MetaRequest):
     """
     Recibe análisis previo y meta del usuario, devuelve plan generado por IA.
     """
@@ -106,12 +109,11 @@ async def crear_plan_para_meta(request: MetaRequest):
             descriptivo=request.analisis_descriptivo,
             predictivo=request.analisis_predictivo
         )
-        # Manejo de error devuelto por la función
-        # Asume que la función devuelve {"recomendacion": "Error..."} en caso de fallo
-        if isinstance(plan_ia, dict) and "recomendacion" in plan_ia and isinstance(plan_ia["recomendacion"], str) and ("Error" in plan_ia["recomendacion"] or "error" in plan_ia["recomendacion"]):
-             error_detail = plan_ia["recomendacion"]
+        # Manejo de error explícito devuelto por la función (evita falsos positivos si el texto contiene la palabra "error")
+        if isinstance(plan_ia, dict) and "error" in plan_ia:
+             error_detail = plan_ia["error"]
              status_code = 500
-             if "401" in error_detail or "User not found" in error_detail: status_code = 401
+             if isinstance(error_detail, str) and ("401" in error_detail or "User not found" in error_detail): status_code = 401
              print(f"Error devuelto por generar_plan_meta (status {status_code}): {error_detail}")
              raise HTTPException(status_code=status_code, detail=error_detail)
 
@@ -141,7 +143,7 @@ class SimulacionRequest(BaseModel):
     cambios: List[CambioSimulacion] = [] # Lista (puede ser vacía) de cambios a simular
 
 @app.post("/api/v1/simulacion/proyectar")
-async def proyectar_escenarios(request: SimulacionRequest):
+def proyectar_escenarios(request: SimulacionRequest):
     """
     Ejecuta una simulación financiera "What-If" basada en datos previos
     y cambios especificados, devolviendo una proyección de balance.

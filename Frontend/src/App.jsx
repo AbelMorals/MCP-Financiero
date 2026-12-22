@@ -1,5 +1,5 @@
 // src/App.jsx
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import './App.css'; // Asegúrate que App.css esté en la misma carpeta src
 
 // Importas todas tus vistas (corrigiendo las rutas si es necesario)
@@ -15,6 +15,14 @@ function App() {
   // Estado para guardar el resultado del análisis del archivo subido
   const [uploadSnapshot, setUploadSnapshot] = useState(null); 
 
+  // Redirige a 'upload' si se intenta ver 'detail' sin datos de análisis
+  useEffect(() => {
+    if (view === 'detail' && !uploadSnapshot) {
+      console.error("Error: Intentando ir a DetailView sin datos de análisis.");
+      setView('upload');
+    }
+  }, [view, uploadSnapshot]);
+
   // Esta función decide qué vista mostrar
   const renderView = () => {
     switch (view) {
@@ -28,12 +36,7 @@ function App() {
                   setUploadSnapshot={setUploadSnapshot} 
                 />;
       case 'detail':
-          // Pasamos setView y el snapshot guardado (que contiene los análisis)
-          // Verifica que uploadSnapshot no sea null antes de pasar a DetailView
           if (!uploadSnapshot) {
-             console.error("Error: Intentando ir a DetailView sin datos de análisis.");
-             // Opcional: Redirigir a 'upload' o mostrar un mensaje
-             setView('upload'); // Vuelve a la vista de carga si no hay datos
              return <UploadView 
                       setView={setView} 
                       uploadSnapshot={null} 

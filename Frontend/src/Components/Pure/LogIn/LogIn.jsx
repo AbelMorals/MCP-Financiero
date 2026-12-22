@@ -24,7 +24,7 @@ const LogIn = ({ setView }) => {
                 {/* Usamos 'onSubmit' en el form */}
                 <form className={styles.logInForm} onSubmit={handleLogin}>
                     <input type='text' placeholder='Usuario' className={styles.logInInput} required />
-                    <input type-='password' placeholder='Contraseña' className={styles.logInInput} required />
+                    <input type='password' placeholder='Contraseña' className={styles.logInInput} required />
                     <button type='submit' className={styles.logInButton}>Ingresar</button>
                 </form>
             </div>

@@ -1,8 +1,9 @@
 # app/processor.py
 
 import pandas as pd
-from pydantic import BaseModel # <--- ¡AÑADE ESTA LÍNEA!
-from openai import OpenAI
+from pydantic import BaseModel
+from google import genai
+from google.genai import types
 from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import OneHotEncoder
@@ -32,33 +33,24 @@ from dotenv import load_dotenv
 from pathlib import Path
 
 env_path = Path(__file__).parent.parent / ".env"
-dotenv_loaded = load_dotenv(dotenv_path=env_path, verbose=True)
+dotenv_loaded = load_dotenv(dotenv_path=env_path, override=True, verbose=True)
 if not dotenv_loaded:
     print(f"ADVERTENCIA: No se pudo cargar el archivo .env en: {env_path}")
 # ---------------------------------
 
-# --- CONFIGURACIÓN PARA OPENROUTER ---
-API_KEY_CARGADA = os.environ.get("OPENROUTER_API_KEY")
+# --- CONFIGURACIÓN PARA GOOGLE GEMINI (SDK oficial google-genai) ---
+API_KEY_CARGADA = (os.environ.get("GEMINI_API_KEY") or "").strip()
 IA_CLIENT = None
-OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-OPENROUTER_REFERER = "http://localhost:5173" # O tu URL
-OPENROUTER_APP_TITLE = "Banorte Analisis Financiero"
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
-if not API_KEY_CARGADA:
-    print("ERROR FATAL: OPENROUTER_API_KEY no encontrada en el entorno.")
+if not API_KEY_CARGADA or API_KEY_CARGADA == "PEGA_AQUI_TU_API_KEY_DE_GEMINI":
+    print("ADVERTENCIA: GEMINI_API_KEY no encontrada o sin configurar en Backend/.env.")
 else:
     try:
-        IA_CLIENT = OpenAI(
-            base_url=OPENROUTER_BASE_URL,
-            api_key=API_KEY_CARGADA,
-            default_headers={
-                "HTTP-Referer": OPENROUTER_REFERER,
-                "X-Title": OPENROUTER_APP_TITLE,
-            },
-        )
-        print(f"Cliente OpenAI inicializado CORRECTAMENTE para OpenRouter ({OPENROUTER_BASE_URL}).")
+        IA_CLIENT = genai.Client(api_key=API_KEY_CARGADA)
+        print(f"Cliente Google GenAI inicializado CORRECTAMENTE (modelo: {GEMINI_MODEL}).")
     except Exception as e:
-        print(f"ERROR: Falló inicialización del cliente OpenAI para OpenRouter: {type(e).__name__} - {e}")
+        print(f"ERROR: Falló inicialización del cliente Google GenAI: {type(e).__name__} - {e}")
         IA_CLIENT = None
 
 # === FUNCIONES DE LIMPIEZA ===
@@ -76,8 +68,8 @@ def clean_data_personal(df):
         df['fecha'] = pd.to_datetime(df['fecha'], errors='coerce')
         df['monto'] = pd.to_numeric(df['monto'], errors='coerce').fillna(0)
         df = df.dropna(subset=['fecha', 'monto', 'tipo'])
-        df['categoria'] = df['categoria'].astype(str).fillna('Desconocida').str.strip()
-        df['descripcion'] = df['descripcion'].astype(str).fillna('Sin descripción').str.strip()
+        df['categoria'] = df['categoria'].fillna('Desconocida').astype(str).str.strip() if 'categoria' in df.columns else 'Desconocida'
+        df['descripcion'] = df['descripcion'].fillna('Sin descripción').astype(str).str.strip() if 'descripcion' in df.columns else 'Sin descripción'
         df['tipo'] = df['tipo'].astype(str).str.lower().str.strip()
         df = df[df['tipo'].isin(['ingreso', 'gasto'])]
         return df
@@ -100,8 +92,8 @@ def clean_data_empresa(df):
         df['fecha'] = pd.to_datetime(df['fecha'], errors='coerce')
         df['monto'] = pd.to_numeric(df['monto'], errors='coerce').fillna(0)
         df = df.dropna(subset=['fecha', 'monto', 'tipo'])
-        df['categoria'] = df['categoria'].astype(str).fillna('Desconocida').str.strip()
-        df['descripcion'] = df['descripcion'].astype(str).fillna('Sin descripción').str.strip()
+        df['categoria'] = df['categoria'].fillna('Desconocida').astype(str).str.strip() if 'categoria' in df.columns else 'Desconocida'
+        df['descripcion'] = df['descripcion'].fillna('Sin descripción').astype(str).str.strip() if 'descripcion' in df.columns else 'Sin descripción'
         df['tipo'] = df['tipo'].astype(str).str.lower().str.strip()
         df = df[df['tipo'].isin(['ingreso', 'gasto'])]
         return df
@@ -119,7 +111,15 @@ def analisis_descriptivo(df):
         balance = total_ingresos - total_gastos
         gastos_por_categoria = df.loc[df['tipo'] == 'gasto'].groupby('categoria')['monto'].sum()
         gastos_por_categoria = gastos_por_categoria[np.isfinite(gastos_por_categoria)].sort_values(ascending=False).round(2)
-        return { "total_ingresos": round(total_ingresos, 2), "total_gastos": round(total_gastos, 2), "balance_neto": round(balance, 2), "principales_gastos_por_categoria": gastos_por_categoria.to_dict()}
+        meses_en_datos = int(df['fecha'].dt.to_period('M').nunique()) if 'fecha' in df.columns and not df['fecha'].dropna().empty else 1
+        meses_en_datos = max(1, meses_en_datos)
+        return {
+            "total_ingresos": round(float(total_ingresos), 2),
+            "total_gastos": round(float(total_gastos), 2),
+            "balance_neto": round(float(balance), 2),
+            "meses_en_datos": meses_en_datos,
+            "principales_gastos_por_categoria": gastos_por_categoria.to_dict()
+        }
     except Exception as e:
         print(f"Error en analisis_descriptivo: {e}")
         return {"error": f"Error en análisis descriptivo: {str(e)}"}
@@ -145,7 +145,7 @@ def analisis_predictivo(df):
         preprocessor = ColumnTransformer(transformers=[('cat', OneHotEncoder(handle_unknown='ignore', sparse_output=False), categorical_features)], remainder='passthrough')
         model = Pipeline(steps=[('preprocessor', preprocessor), ('regressor', LinearRegression())])
         model.fit(X, y)
-        mes_maximo_datos = df_pred['fecha'].dt.month.max()
+        mes_maximo_datos = df_pred['fecha'].max().month
         proximo_mes = (mes_maximo_datos % 12) + 1
         categorias_unicas = df_gastos['categoria'].unique()
         dias_semana_unicos = range(7)
@@ -165,28 +165,35 @@ def analisis_predictivo(df):
         return {"error": f"Error crítico en análisis predictivo: {str(e)}"}
 
 
-# === FUNCIONES DE IA (usando OpenRouter) ===
-# (Sin cambios respecto a la versión anterior completa)
-def _llamar_openai(prompt: str, system_message: str, model: str = "openai/gpt-4o", temperature: float = 0.7, max_tokens: int = 800) -> dict:
-    if not IA_CLIENT: return {"recomendacion": "Error interno: El servicio de IA no está configurado."}
+# === FUNCIONES DE IA (usando Google Gemini - SDK oficial google-genai) ===
+def _llamar_openai(prompt: str, system_message: str, model: Optional[str] = None, temperature: float = 0.7, max_tokens: int = 1000) -> dict:
+    if not IA_CLIENT:
+        msg = "Error interno: El servicio de IA (Gemini) no está configurado. Agrega GEMINI_API_KEY en Backend/.env."
+        return {"error": msg, "recomendacion": msg}
+    modelo_a_usar = model or GEMINI_MODEL
     try:
-        print(f"Llamando a OpenRouter con modelo '{model}'...")
-        response = IA_CLIENT.chat.completions.create(model=model, messages=[{"role": "system", "content": system_message}, {"role": "user", "content": prompt}], temperature=temperature, max_tokens=max_tokens)
-        print("Llamada a OpenRouter exitosa.")
-        ia_content = response.choices[0].message.content if response.choices else "No se recibió respuesta de IA."
+        print(f"Llamando a Google Gemini con modelo '{modelo_a_usar}'...")
+        response = IA_CLIENT.models.generate_content(
+            model=modelo_a_usar,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_message,
+                temperature=temperature,
+                max_output_tokens=max_tokens,
+            ),
+        )
+        print("Llamada a Google Gemini exitosa.")
+        ia_content = response.text if getattr(response, "text", None) else "No se recibió respuesta de IA."
         return {"recomendacion": ia_content}
     except Exception as e:
-        print(f"Error EXCEPCIÓN llamando a IA (OpenRouter): {type(e).__name__} - {e}")
+        print(f"Error EXCEPCIÓN llamando a IA (Gemini): {type(e).__name__} - {e}")
         status_code_str = ""; error_detail = str(e)
-        if hasattr(e, 'status_code'):
-             status_code_str = f"Error code: {e.status_code} - "
-             try:
-                error_body = getattr(e, 'body', None); error_message_key = getattr(e, 'message', None)
-                if isinstance(error_body, dict) and 'error' in error_body and 'message' in error_body['error']: error_detail = error_body['error']['message']
-                elif error_message_key: error_detail = error_message_key # Usar el atributo message si existe
-                elif isinstance(error_body, str): error_detail = error_body
-             except: pass
-        return {"recomendacion": f"Error al contactar la IA (OpenRouter): {status_code_str}{error_detail}"}
+        if hasattr(e, 'code') and e.code:
+            status_code_str = f"Error code: {e.code} - "
+        if hasattr(e, 'message') and e.message:
+            error_detail = e.message
+        msg = f"Error al contactar la IA (Gemini): {status_code_str}{error_detail}"
+        return {"error": msg, "recomendacion": msg}
 
 
 def generar_respuesta_ia(descriptivo: dict, predictivo: dict) -> dict:
@@ -197,7 +204,7 @@ def generar_respuesta_ia(descriptivo: dict, predictivo: dict) -> dict:
     gastos_str = "\n".join([f"  - {cat}: ${monto:,.2f}" for cat, monto in descriptivo.get('principales_gastos_por_categoria', {}).items()]) or "No se registraron gastos significativos."
     prompt = f"""Eres consultor financiero senior Banorte (riesgos/estrategia). Datos recibidos. **Resumen:** * Ingresos: ${descriptivo.get('total_ingresos', 0):,.2f} * Gastos: ${descriptivo.get('total_gastos', 0):,.2f} * Balance Neto: ${descriptivo.get('balance_neto', 0):,.2f} * Principales Gastos:\n{gastos_str} * Proyección Gastos (Próx Mes): ${predictivo.get('proyeccion_gastos_proximo_mes', 0):,.2f}. **Tarea:** Análisis exhaustivo (riesgos/escenarios), tono formal. Estructura: 1. **Diagnóstico Actual:** (Salud gral). 2. **Riesgos Potenciales (3 Clave):** (Basado en datos; explicar por qué). 3. **Escenarios Posibles (Cualitativo):** Pesimista (si riesgo se materializa), Optimista (con correcciones). 4. **Soluciones/Mitigación:** (1 accionable por riesgo). 5. **Conclusión Profesional:** (Resumen, recomendación resiliencia). **Importante:** Solo datos provistos. Lenguaje claro, profesional, accionable."""
     system_message = "Eres un consultor financiero senior de Banorte, experto en riesgos y estrategia."
-    return _llamar_openai(prompt, system_message, model="openai/gpt-4o", max_tokens=800) # Revisa modelo
+    return _llamar_openai(prompt, system_message, model=GEMINI_MODEL, max_tokens=1000)
 
 
 def generar_plan_meta(meta: str, descriptivo: dict, predictivo: dict) -> dict:
@@ -208,7 +215,7 @@ def generar_plan_meta(meta: str, descriptivo: dict, predictivo: dict) -> dict:
     gastos_str = "\n".join([f"  - {cat}: ${monto:,.2f}" for cat, monto in descriptivo.get('principales_gastos_por_categoria', {}).items()]) or "No se registraron gastos."
     prompt = f"""Eres coach financiero Banorte (metas). Usuario necesita ayuda. **Meta:** "{meta}". **Situación:** * Ingresos: ${descriptivo.get('total_ingresos', 0):,.2f} * Gastos: ${descriptivo.get('total_gastos', 0):,.2f} * Cap. Ahorro: ${descriptivo.get('balance_neto', 0):,.2f} * Gastos Proy.: ${predictivo.get('proyeccion_gastos_proximo_mes', 0):,.2f} * Principales Gastos:\n{gastos_str}. **Tarea:** Plan paso a paso (3-5 pasos). Realista (basado en ahorro; si meta irreal, sugerir ajustes). Específico (mencionar categorías/montos). Accionable (pasos claros). Motivador (nota final). Tono amigable-profesional."""
     system_message = "Eres un coach financiero de Banorte, enfocado en metas."
-    return _llamar_openai(prompt, system_message, model="openai/gpt-4", max_tokens=700) # Revisa modelo
+    return _llamar_openai(prompt, system_message, model=GEMINI_MODEL, max_tokens=900)
 
 
 # === PROCESADORES PRINCIPALES ===
@@ -248,7 +255,7 @@ def procesar_finanzas_empresa(file_stream: io.BytesIO) -> dict:
 # Usa el modelo Pydantic definido aquí o importado
 def ejecutar_simulacion_escenarios(datos_base: dict, meses: int, cambios_escenario: List[CambioSimulacionModel]) -> dict: # Usa el modelo Pydantic
     try:
-        periodo_meses_base = 12
+        periodo_meses_base = datos_base.get('meses_en_datos') or 12
         if periodo_meses_base <= 0: periodo_meses_base = 1
         ingreso_mensual_base = datos_base.get('total_ingresos', 0) / periodo_meses_base
         gastos_mensuales_base_cat = { cat: monto / periodo_meses_base for cat, monto in datos_base.get('principales_gastos_por_categoria', {}).items() }

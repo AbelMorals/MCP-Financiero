@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, ResponsiveContainer
@@ -8,6 +8,20 @@ import axios from 'axios';
 // --- CORRECCIÓN AQUÍ ---
 // Asegurándonos que la ruta relativa sea correcta.
 import './DetailView.css';
+
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+
+const formatChatMessageSafe = (text) => {
+  const escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+  return escaped
+    .replace(/\n/g, '<br/>')
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+};
 
 // --- NUEVA FUNCIÓN ---
 // Formateador de moneda simple
@@ -34,7 +48,6 @@ function DetailView({ setView, initialAnalysis }) {
   // Estados para layout y gráficas
   const [isChatMinimized, setIsChatMinimized] = useState(false);
   const [activeGraphTab, setActiveGraphTab] = useState('simulation'); // Inicia en simulación
-  const [loadingGraphs, setLoadingGraphs] = useState(false); // No carga datos iniciales ahora
 
   // Estados para Chat IA
   const [messages, setMessages] = useState([
@@ -94,7 +107,7 @@ function DetailView({ setView, initialAnalysis }) {
       analisis_predictivo: initialAnalysis.analisis_predictivo
     };
     // Asegúrate que esta URL sea la correcta para tu entorno
-    const backendUrl = `http://129.213.136.1/api/v1/metas/generar-plan`;
+    const backendUrl = `${API_BASE_URL}/api/v1/metas/generar-plan`;
     try {
       const response = await axios.post(backendUrl, payload);
       const botResponseText = response.data.recomendacion || "No pude generar un plan.";
@@ -190,7 +203,7 @@ function DetailView({ setView, initialAnalysis }) {
     };
 
     // Asegúrate que esta URL sea la correcta para tu entorno
-    const backendUrl = `http://129.213.136.1/api/v1/simulacion/proyectar`;
+    const backendUrl = `${API_BASE_URL}/api/v1/simulacion/proyectar`;
     try {
       console.log("Enviando a /simulacion/proyectar:", payload);
       const response = await axios.post(backendUrl, payload);
@@ -296,7 +309,7 @@ function DetailView({ setView, initialAnalysis }) {
               <select value={newChangeCategory} onChange={(e) => setNewChangeCategory(e.target.value)} aria-label="Categoría del gasto" required={newChangeType === 'gasto'}>
                  <option value="" disabled>-- Selecciona Categoría --</option>
                  {/* Ordena las categorías alfabéticamente */}
-                 {availableCategories.sort().map(cat => (
+                 {[...availableCategories].sort().map(cat => (
                    <option key={cat} value={cat}>{cat}</option>
                  ))}
                  <option value="_nuevo_">-- Nueva Categoría --</option>
@@ -405,7 +418,7 @@ function DetailView({ setView, initialAnalysis }) {
             className="chat-header-bottom"
             onClick={() => setIsChatMinimized(!isChatMinimized)}
             role="button" tabIndex={0}
-             onKeyPress={(e) => (e.key === 'Enter' || e.key === ' ') && setIsChatMinimized(!isChatMinimized)}
+             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setIsChatMinimized(!isChatMinimized)}
           >
             <h3>Copiloto IA</h3>
             <button className="toggle-chat-btn" aria-expanded={!isChatMinimized}>
@@ -416,7 +429,7 @@ function DetailView({ setView, initialAnalysis }) {
             <div className="chat-messages">
               {messages.map((msg, index) => (
                 <div key={index} className={`message ${msg.sender}`}>
-                  <div dangerouslySetInnerHTML={{ __html: msg.text.replace(/\n/g, '<br/>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }} />
+                  <div dangerouslySetInnerHTML={{ __html: formatChatMessageSafe(msg.text) }} />
                 </div>
               ))}
               {isChatLoading && <div className="message bot typing-indicator">Pensando...</div>}
@@ -428,7 +441,7 @@ function DetailView({ setView, initialAnalysis }) {
                 placeholder={isChatLoading ? "Esperando respuesta..." : "Escribe tu meta aquí..."}
                 value={userInput}
                 onChange={(e) => setUserInput(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
                 disabled={isChatLoading || !initialAnalysis?.analisis_descriptivo}
                 aria-label="Escribe tu meta financiera"
               />

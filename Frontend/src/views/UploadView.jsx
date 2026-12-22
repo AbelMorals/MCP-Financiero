@@ -68,6 +68,23 @@ const formatCurrency = (value) => {
 // Colores para la gráfica de barras
 const COLORS = ['#EB0019', '#004a99', '#ffc107', '#28a745', '#6c757d', '#17a2b8'];
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+
+// Escapa HTML antes de convertir Markdown básico para evitar XSS
+const formatMarkdownSafe = (text) => {
+  const escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+  return escaped
+    .replace(/### (.*?)\n/g, '<h4>$1</h4>')
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n\n/g, '<br/>')
+    .replace(/- (.*?)\n/g, '<p style="padding-left: 1rem;">- $1</p>');
+};
+
 
 // === EL COMPONENTE PRINCIPAL ===
 function UploadView({ setView, uploadSnapshot, setUploadSnapshot }) {
@@ -109,7 +126,9 @@ function UploadView({ setView, uploadSnapshot, setUploadSnapshot }) {
     if (analysisResult) setAnalysisResult(null);
     if (showDashboardContent) setShowDashboardContent(false);
 
-    if (file && (file.type === "application/vnd.ms-excel" || file.type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) {
+    const validMime = file && (file.type === "application/vnd.ms-excel" || file.type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    const validExt = file && /\.(xlsx|xls)$/i.test(file.name || "");
+    if (file && (validMime || validExt)) {
       setSelectedFile(file);
       setError(null);
       setUploadProgress(0);
@@ -151,6 +170,7 @@ function UploadView({ setView, uploadSnapshot, setUploadSnapshot }) {
         setShowDashboardContent(false);
         setSelectedFile(null);
         setAnalysisResult(null);
+        if (setUploadSnapshot) setUploadSnapshot(null);
         setError(null);
         setUploadProgress(0);
         if (fileInputRef.current) {
@@ -220,7 +240,7 @@ function UploadView({ setView, uploadSnapshot, setUploadSnapshot }) {
     const formData = new FormData();
     formData.append('file', selectedFile);
     
-    const backendUrl = `http://129.213.136.1/api/v1/analisis/financiero`; 
+    const backendUrl = `${API_BASE_URL}/api/v1/analisis/financiero`; 
     const config = { headers: { 'Content-Type': 'multipart/form-data' } };
 
     try {
@@ -346,11 +366,7 @@ function UploadView({ setView, uploadSnapshot, setUploadSnapshot }) {
               <div 
                 className={styles.iaText}
                 dangerouslySetInnerHTML={{ 
-                  __html: analysisResult.analisis_ia.recomendacion
-                            .replace(/### (.*?)\n/g, '<h4>$1</h4>') 
-                            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // Pone **texto** en negrita
-                            .replace(/\n\n/g, '<br/>') // Añade saltos de línea
-                            .replace(/- (.*?)\n/g, '<p style="padding-left: 1rem;">- $1</p>')
+                  __html: formatMarkdownSafe(analysisResult.analisis_ia.recomendacion)
                 }} 
               />
             </div>
