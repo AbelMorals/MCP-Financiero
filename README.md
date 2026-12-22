@@ -52,8 +52,7 @@ MCP-Financiero/
 │   │   └── App.jsx
 │   ├── .env.example         # Frontend environment variables template
 │   └── package.json
-├── README.md                # English documentation
-└── README.es.md             # Spanish documentation
+├── README.md                
 ```
 
 ---
