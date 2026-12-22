@@ -1,168 +1,144 @@
-# 🧠 Co-Piloto Financiero – Reto Banorte
+<p align="right">
+  <strong>🇬🇧 English</strong> | <a href="./README.es.md">🇪🇸 Español</a>
+</p>
 
-*Co-Piloto Financiero* es una aplicación web de análisis financiero desarrollada para el *Reto Banorte: MCP Financiero*.
-Permite a usuarios *personales* y *PYMEs* cargar sus registros financieros en formato Excel, procesarlos y obtener un análisis detallado con *recomendaciones generadas por IA (OpenAI)*.
+# 🧠 Financial Co-Pilot (MCP Financiero)
 
----
-
-## 🚀 Características Principales
-
-* *Carga de archivos Excel (.xlsx)* con registros financieros.
-* *Análisis descriptivo* de ingresos, egresos y patrones financieros.
-* *Proyecciones y visualizaciones* interactivas.
-* *Recomendaciones personalizadas* generadas por un modelo de IA (OpenAI).
-* Arquitectura *desacoplada Frontend–Backend*, para máxima flexibilidad y escalabilidad.
+**Financial Co-Pilot** is a full-stack financial analytics web application developed for the **Banorte Challenge (Reto Banorte)**. It enables individuals and SMEs to upload financial records in Excel format (`.xlsx` / `.xls`), automatically analyze income and expenses, run interactive *"What-If"* projections, and receive AI-powered risk assessments and personalized goal plans using **Google Gemini**.
 
 ---
 
-## 🧩 Arquitectura General del Proyecto
+## ✨ Key Features
 
-El sistema se compone de dos módulos principales:
-
-### *Frontend (Cliente)*
-
-* Construido en *React (Vite)*.
-* Utiliza *Axios* para peticiones HTTP y *Recharts* para visualización de datos.
-* Interfaz intuitiva y adaptable.
-* Desplegado en:
-  👉 *[http://141.148.66.152/](http://141.148.66.152/)*
-
-### *Backend (Servidor MCP)*
-
-* Desarrollado con *FastAPI (Python)*.
-* Procesa los datos usando *Pandas*.
-* Se comunica con *OpenAI* para generar análisis inteligentes y recomendaciones.
-* Implementado como un *MCP (Model Context Protocol)* que centraliza la lógica de negocio, el procesamiento de datos y la interacción con APIs externas.
-* Desplegado en:
-  👉 *[http://129.213.136.1/](http://129.213.136.1/)*
+- **Excel Data Ingestion:** Automatic schema detection for **Personal** and **Business (SME)** spreadsheets.
+- **Descriptive Analytics & Charts:** KPI summary cards (Total Income, Total Expenses, Net Balance) and interactive category breakdown charts built with **Recharts**.
+- **Predictive Expense Modeling:** Next-month expense forecasting using **Scikit-learn** (`LinearRegression` + `OneHotEncoder`).
+- **"What-If" Scenario Simulator:** Simulate fixed or percentage adjustments to income and expense categories over 1 to 60 months.
+- **AI Financial Co-Pilot (Google Gemini):**
+  - Automated executive diagnosis, key risks, qualitative scenarios, and mitigation strategies.
+  - Interactive goal-planning chat tailored to the user's actual financial metrics.
 
 ---
 
-## 🔁 Flujo de Datos y Arquitectura
+## 🧰 Tech Stack
 
-1. *Usuario (Cliente):* Abre la aplicación web de React en su navegador.
-2. *Carga de Archivo:* El usuario selecciona un archivo Excel y presiona *“Aceptar y Analizar”*.
-3. *Petición HTTP (POST):* React envía el archivo al servidor mediante *Axios*.
-4. *Backend (FastAPI):*
-
-   * El endpoint /api/v1/analisis/financiero/ recibe la petición.
-   * Se procesa el Excel con *Pandas* (limpieza, análisis y categorización).
-5. *Llamada a la IA (OpenAI):*
-
-   * El backend genera un prompt con el resumen del análisis.
-   * Se envía a *OpenAI, que devuelve **recomendaciones en texto (Markdown/HTML)*.
-6. *Respuesta del MCP:*
-
-   * Se agrupan los resultados del análisis y las recomendaciones en un *JSON*.
-7. *Frontend (React):*
-
-   * Recibe el JSON.
-   * Muestra un *<BarChart>* con los gastos e ingresos.
-   * Presenta las *recomendaciones de IA* generadas por OpenAI.
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, Vite, Axios, Recharts, FontAwesome |
+| **Backend** | Python, FastAPI, Uvicorn, Pandas, Scikit-learn, OpenPyXL |
+| **AI** | Google Gemini API (official `google-genai` SDK) |
 
 ---
 
-## 🧰 Tecnologías Utilizadas
+## 📁 Project Structure
 
-| Capa                | Tecnología    | Descripción                                          |
-| ------------------- | ------------- | ---------------------------------------------------- |
-| *Frontend*        | React + Vite  | Interfaz moderna y rápida                            |
-|                     | Axios         | Comunicación con el backend                          |
-|                     | Recharts      | Gráficas dinámicas e interactivas                    |
-| *Backend*         | FastAPI       | Framework ligero y rápido para APIs                  |
-|                     | Pandas        | Procesamiento y análisis de datos                    |
-|                     | OpenAI API    | Generación de recomendaciones con IA                 |
-| *Infraestructura* | VM en la nube | Despliegue remoto del frontend y backend (puerto 80) |
-
----
-
-## ⚙ Guía de Ejecución (Desarrollo Local)
-
-### 🔸 Prerrequisitos
-
-Asegúrate de tener instalado:
-
-* *Node.js* (v18 o superior)
-* *Python* (v3.10 o superior)
-* *Git*
+```text
+MCP-Financiero/
+├── Backend/
+│   ├── app/
+│   │   ├── main.py          # FastAPI routes, CORS, request validation
+│   │   └── processor.py     # Data cleaning, ML prediction, simulator & Gemini AI
+│   ├── .env.example         # Backend environment variables template
+│   └── requirements.txt
+├── Frontend/
+│   ├── src/
+│   │   ├── Components/      # Login screen
+│   │   ├── views/           # MainView, UploadView (dashboard), DetailView (simulator + AI chat)
+│   │   └── App.jsx
+│   ├── .env.example         # Frontend environment variables template
+│   └── package.json
+├── README.md                # English documentation
+└── README.es.md             # Spanish documentation
+```
 
 ---
 
-## 🖥 1. Backend (Servidor MCP – FastAPI)
+## ⚙️ Local Setup & Installation
 
-El backend debe ejecutarse primero, ya que el frontend depende de él para obtener datos.
+### Prerequisites
+- **Python 3.10+**
+- **Node.js 18+**
+- A **Google Gemini API Key** from [Google AI Studio](https://aistudio.google.com/apikey)
 
-bash
-# 1. Clonar el repositorio del backend
-git clone <URL_DEL_REPOSITORIO_BACKEND>
-cd <carpeta-backend>
+### 1. Backend (FastAPI)
 
-# 2. (Opcional) Crear un entorno virtual
+```bash
+cd Backend
+
+# Create and activate a virtual environment
 python -m venv venv
-
-# Activar el entorno virtual
-# En Windows:
-.\venv\Scripts\activate
-# En Linux/Mac:
+# Windows (PowerShell):
+.\venv\Scripts\Activate.ps1
+# macOS / Linux:
 source venv/bin/activate
 
-# 3. Instalar dependencias
+# Install dependencies
 pip install -r requirements.txt
-# Asegúrate de que incluya: fastapi, uvicorn, pandas, openai, etc.
+```
 
-# 4. Ejecutar el servidor
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+Create a `Backend/.env` file (based on `Backend/.env.example`):
 
+```env
+GEMINI_API_KEY="your-gemini-api-key"
+GEMINI_MODEL="gemini-3.5-flash-lite"
+```
 
-📡 El backend estará disponible en:
-*[http://127.0.0.1:8000](http://127.0.0.1:8000)*
+Start the API server:
 
----
+```bash
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
 
-## 💻 2. Frontend (Cliente – React)
+- API health check: `http://127.0.0.1:8000/`
+- Interactive Swagger docs: `http://127.0.0.1:8000/docs`
 
-En una nueva terminal:
+### 2. Frontend (React + Vite)
 
-bash
-# 1. Clonar el repositorio del frontend
-git clone <URL_DEL_REPOSITORIO_FRONTEND>
-cd <carpeta-frontend>
+In a new terminal:
 
-# 2. Instalar dependencias
+```bash
+cd Frontend
 npm install
+```
 
-# 3. Ejecutar la aplicación
+Create a `Frontend/.env` file (based on `Frontend/.env.example`):
+
+```env
+VITE_API_URL=http://127.0.0.1:8000
+```
+
+Run the development server:
+
+```bash
 npm run dev
+```
 
-
-🌐 La aplicación se abrirá en tu navegador en:
-*[http://localhost:5173](http://localhost:5173)*
-
----
-
-## ⚠ Nota Importante
-
-Si estás ejecutando el *backend localmente* (en localhost:8000),
-asegúrate de **actualizar la variable backendUrl** en el archivo
-UploadView.jsx para que apunte a:
-
-js
-const backendUrl = "http://127.0.0.1:8000/";
-
-
-En producción, debe apuntar a la IP del servidor:
-
-js
-const backendUrl = "http://129.213.136.1/";
-
+Open `http://localhost:5173/` in your browser.
 
 ---
 
-## 🧾 Créditos
+## 📊 Expected Excel Format
 
-Proyecto desarrollado para el *Reto Banorte – MCP Financiero*
-Equipo: Co-Piloto Financiero
-Arquitectura: Frontend + MCP Backend + IA (OpenAI)
+The backend automatically detects the file type based on its column headers:
 
-🌐 *Frontend:* [http://141.148.66.152/](http://141.148.66.152/)
-🖥 *Backend:* [http://129.213.136.1/](http://129.213.136.1/)
+| File Type | Required Columns | Optional Columns | Notes |
+| :--- | :--- | :--- | :--- |
+| **Personal Finance** | `id_usuario`, `monto`, `tipo`, `fecha` | `categoria`, `descripcion` | `tipo` must be `ingreso` or `gasto` |
+| **Business (SME)** | `empresa_id`, `fecha`, `tipo`, `concepto`, `monto` | `categoria` | `tipo` must be `ingreso` or `gasto` |
+
+---
+
+## 🔌 API Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/` | Health check |
+| `POST` | `/api/v1/analisis/financiero` | Upload an Excel file (`file`) and receive descriptive, predictive, and AI analysis |
+| `POST` | `/api/v1/metas/generar-plan` | Generate a step-by-step AI financial plan for a user goal |
+| `POST` | `/api/v1/simulacion/proyectar` | Run a multi-month *"What-If"* balance projection |
+
+---
+
+## 📄 License
+
+This project is licensed under the terms specified in [Backend/LICENSE](./Backend/LICENSE).

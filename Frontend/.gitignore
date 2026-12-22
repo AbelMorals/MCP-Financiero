@@ -12,6 +12,7 @@ env/
 # ¡MUY IMPORTANTE! Nunca subas tus claves de API
 .env
 .env.*
+!.env.example
 
 # --- Python & Pycache ---
 # El usuario pidió ignorar pycache
